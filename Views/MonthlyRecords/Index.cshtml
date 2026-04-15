@@ -1,0 +1,135 @@
+@{
+    ViewData["Title"] = "Monthly Records";
+    var projects = ViewBag.Projects as List<ProjectViewModel> ?? new List<ProjectViewModel>();
+}
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label">Project</label>
+                <select id="filterProject" class="form-select">
+                    <option value="">All projects</option>
+                    @foreach (var p in projects)
+                    {
+                        <option value="@p.Id">@p.Code — @p.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">From</label>
+                <input type="date" id="filterFrom" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">To</label>
+                <input type="date" id="filterTo" class="form-control" />
+            </div>
+            <div class="col-md-2">
+                <button id="applyFilter" class="btn btn-primary w-100">
+                    <i class="bi bi-funnel"></i> Apply
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <div id="recordsGrid"></div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const listUrl   = '@Url.Action("List",   "MonthlyRecords")';
+    const createUrl = '@Url.Action("Create", "MonthlyRecords")';
+    const updateUrl = '@Url.Action("Update", "MonthlyRecords")';
+    const deleteUrl = '@Url.Action("Delete", "MonthlyRecords")';
+    const token     = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+    const projects = @Html.Raw(Json.Serialize(projects.Select(p => new { id = p.Id, name = p.Name, code = p.Code })));
+
+    function buildStore(projectId, from, to) {
+        return new DevExpress.data.CustomStore({
+            key: 'id',
+            load: () => $.getJSON(listUrl, { projectId: projectId || null, from: from || null, to: to || null }),
+            insert: (values) => $.ajax({
+                url: createUrl, type: 'POST', contentType: 'application/json',
+                headers: { 'RequestVerificationToken': token },
+                data: JSON.stringify(values)
+            }),
+            update: (key, values) => $.getJSON(listUrl).then(all => {
+                const existing = all.find(x => x.id === key) || { id: key };
+                return $.ajax({
+                    url: updateUrl, type: 'POST', contentType: 'application/json',
+                    headers: { 'RequestVerificationToken': token },
+                    data: JSON.stringify({ ...existing, ...values })
+                });
+            }),
+            remove: (key) => $.ajax({
+                url: deleteUrl + '?id=' + key, type: 'POST',
+                headers: { 'RequestVerificationToken': token }
+            })
+        });
+    }
+
+    let grid;
+
+    $(() => {
+        grid = $('#recordsGrid').dxDataGrid({
+            dataSource: buildStore(),
+            showBorders: true,
+            columnAutoWidth: true,
+            filterRow:   { visible: true },
+            headerFilter:{ visible: true },
+            searchPanel: { visible: true, width: 260 },
+            paging:      { pageSize: 20 },
+            pager:       { visible: true, showInfo: true, allowedPageSizes: [20, 50, 100], showPageSizeSelector: true },
+            sorting:     { mode: 'multiple' },
+            grouping:    { autoExpandAll: false },
+            groupPanel:  { visible: true },
+            summary: {
+                groupItems: [
+                    { column: 'manHours',         summaryType: 'sum', displayFormat: 'ManHours: {0}' },
+                    { column: 'incidents',        summaryType: 'sum', displayFormat: 'Incidents: {0}' },
+                    { column: 'nearMisses',       summaryType: 'sum' },
+                    { column: 'firstAid',         summaryType: 'sum' },
+                    { column: 'lostTimeInjuries', summaryType: 'sum' }
+                ],
+                totalItems: [
+                    { column: 'manHours',  summaryType: 'sum' },
+                    { column: 'incidents', summaryType: 'sum' }
+                ]
+            },
+            editing: {
+                mode: 'row',
+                allowAdding: true,
+                allowUpdating: true,
+                allowDeleting: true
+            },
+            columns: [
+                {
+                    dataField: 'projectId', caption: 'Project', groupIndex: 0,
+                    lookup: { dataSource: projects, valueExpr: 'id', displayExpr: x => x ? (x.code + ' — ' + x.name) : '' },
+                    validationRules: [{ type: 'required' }]
+                },
+                { dataField: 'recordDate',      caption: 'Month',    dataType: 'date', format: 'MMM yyyy', validationRules: [{ type: 'required' }] },
+                { dataField: 'manHours',        caption: 'Man Hours',dataType: 'number', format: { type: 'fixedPoint', precision: 2 } },
+                { dataField: 'incidents',       caption: 'Incidents',dataType: 'number' },
+                { dataField: 'observations',    caption: 'Obs.',     dataType: 'number' },
+                { dataField: 'nearMisses',      caption: 'Near Miss',dataType: 'number' },
+                { dataField: 'firstAid',        caption: 'First Aid',dataType: 'number' },
+                { dataField: 'lostTimeInjuries',caption: 'LTI',      dataType: 'number' }
+            ]
+        }).dxDataGrid('instance');
+
+        $('#applyFilter').on('click', () => {
+            const pid  = $('#filterProject').val();
+            const from = $('#filterFrom').val();
+            const to   = $('#filterTo').val();
+            grid.option('dataSource', buildStore(pid, from, to));
+        });
+    });
+</script>
+@Html.AntiForgeryToken()
+}

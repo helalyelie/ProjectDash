@@ -1,0 +1,78 @@
+@{
+    ViewData["Title"] = "Projects";
+}
+
+<div class="card">
+    <div class="card-body">
+        <div id="projectsGrid"></div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    const listUrl   = '@Url.Action("List",   "Projects")';
+    const createUrl = '@Url.Action("Create", "Projects")';
+    const updateUrl = '@Url.Action("Update", "Projects")';
+    const deleteUrl = '@Url.Action("Delete", "Projects")';
+    const token     = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+    const store = new DevExpress.data.CustomStore({
+        key: 'id',
+        load: () => $.getJSON(listUrl),
+        insert: (values) =>
+            $.ajax({
+                url: createUrl,
+                type: 'POST',
+                contentType: 'application/json',
+                headers: { 'RequestVerificationToken': token },
+                data: JSON.stringify(values)
+            }),
+        update: (key, values) =>
+            $.getJSON(listUrl).then(all => {
+                const existing = all.find(x => x.id === key);
+                return $.ajax({
+                    url: updateUrl,
+                    type: 'POST',
+                    contentType: 'application/json',
+                    headers: { 'RequestVerificationToken': token },
+                    data: JSON.stringify({ ...existing, ...values })
+                });
+            }),
+        remove: (key) =>
+            $.ajax({
+                url: deleteUrl + '?id=' + key,
+                type: 'POST',
+                headers: { 'RequestVerificationToken': token }
+            })
+    });
+
+    $(() => {
+        $('#projectsGrid').dxDataGrid({
+            dataSource: store,
+            showBorders: true,
+            columnAutoWidth: true,
+            filterRow:   { visible: true },
+            headerFilter:{ visible: true },
+            searchPanel: { visible: true, width: 260 },
+            paging:      { pageSize: 15 },
+            pager:       { visible: true, showInfo: true, allowedPageSizes: [15, 30, 50], showPageSizeSelector: true },
+            sorting:     { mode: 'multiple' },
+            editing: {
+                mode: 'popup',
+                allowAdding: true,
+                allowUpdating: true,
+                allowDeleting: true,
+                popup: { title: 'Project', showTitle: true, width: 520, height: 380 }
+            },
+            columns: [
+                { dataField: 'code',      caption: 'Code',   width: 120, validationRules: [{ type: 'required' }] },
+                { dataField: 'name',      caption: 'Name',   validationRules: [{ type: 'required' }] },
+                { dataField: 'region',    caption: 'Region', validationRules: [{ type: 'required' }] },
+                { dataField: 'isActive',  caption: 'Active', dataType: 'boolean', width: 100 },
+                { dataField: 'createdAt', caption: 'Created', dataType: 'date',   width: 120, allowEditing: false }
+            ]
+        });
+    });
+</script>
+@Html.AntiForgeryToken()
+}

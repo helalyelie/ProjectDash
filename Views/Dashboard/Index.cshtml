@@ -1,0 +1,125 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="stat-card stat-primary">
+            <div class="stat-icon"><i class="bi bi-folder2-open"></i></div>
+            <div>
+                <div class="stat-label">Total Projects</div>
+                <div class="stat-value">@Model.TotalProjects</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card stat-success">
+            <div class="stat-icon"><i class="bi bi-clock-history"></i></div>
+            <div>
+                <div class="stat-label">Total Man Hours</div>
+                <div class="stat-value">@Model.TotalManHours.ToString("N0")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card stat-warning">
+            <div class="stat-icon"><i class="bi bi-exclamation-triangle"></i></div>
+            <div>
+                <div class="stat-label">Total Incidents</div>
+                <div class="stat-value">@Model.TotalIncidents.ToString("N0")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card stat-danger">
+            <div class="stat-icon"><i class="bi bi-activity"></i></div>
+            <div>
+                <div class="stat-label">Incident Rate</div>
+                <div class="stat-value">@Model.IncidentRate.ToString("N2")</div>
+                <div class="stat-hint">per 200,000 man-hours</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card chart-card">
+            <div class="card-header">Incidents by Project</div>
+            <div class="card-body">
+                <canvas id="chartIncidentsByProject" height="130"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card chart-card">
+            <div class="card-header">Incident Breakdown</div>
+            <div class="card-body">
+                <canvas id="chartBreakdown" height="130"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-12">
+        <div class="card chart-card">
+            <div class="card-header">Monthly Man-Hours Trend</div>
+            <div class="card-body">
+                <canvas id="chartTrend" height="80"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    (async function () {
+        const res = await fetch('@Url.Action("ChartData", "Dashboard")');
+        const data = await res.json();
+
+        const accent = getComputedStyle(document.documentElement).getPropertyValue('--bs-primary').trim() || '#0d6efd';
+
+        // Bar: incidents by project
+        new Chart(document.getElementById('chartIncidentsByProject'), {
+            type: 'bar',
+            data: {
+                labels: data.incidentsByProject.map(x => x.label),
+                datasets: [{
+                    label: 'Incidents',
+                    data: data.incidentsByProject.map(x => x.value),
+                    backgroundColor: accent,
+                    borderRadius: 6
+                }]
+            },
+            options: { plugins: { legend: { display: false } } }
+        });
+
+        // Line: monthly trend
+        new Chart(document.getElementById('chartTrend'), {
+            type: 'line',
+            data: {
+                labels: data.monthlyManHoursTrend.map(x => x.label),
+                datasets: [{
+                    label: 'Man Hours',
+                    data: data.monthlyManHoursTrend.map(x => x.value),
+                    borderColor: accent,
+                    backgroundColor: 'rgba(13,110,253,0.15)',
+                    tension: 0.35,
+                    fill: true
+                }]
+            }
+        });
+
+        // Doughnut: incident breakdown
+        new Chart(document.getElementById('chartBreakdown'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Near Misses', 'First Aid', 'Lost-Time Injuries'],
+                datasets: [{
+                    data: [data.breakdown.nearMisses, data.breakdown.firstAid, data.breakdown.lostTimeInjuries],
+                    backgroundColor: ['#6c757d', '#ffc107', '#dc3545']
+                }]
+            }
+        });
+    })();
+</script>
+}
